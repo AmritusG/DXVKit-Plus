@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.2 — 2026-11-21
+
+- **`dxvkit-plus-apple`: a crash in the `CVMetalTextureCache` import route fixed.** wgpu releases a finished texture in
+  `Queue::maintain`, on whichever thread submits next, so a plane texture could go back to its cache on one thread
+  while another thread created textures through that cache or flushed it, or after a short-lived importer had
+  dropped the cache: SIGSEGV in `CVMetalTextureCache::bufferBackingNotInUse` (found by GlancEhr's UI crawl: its
+  capability probe and energy analysis threads open decks beside the show). Each plane texture now holds the cache
+  and its lock; creating, flushing and a texture's release all take the lock, and the cache goes after its last
+  texture (`textures_released_on_another_thread_while_the_cache_works`, red before: 3 of 3 runs crashed; green 5 of
+  5; `a_plane_texture_outlives_its_texture_cache`).
+
 ## 0.15.1 — 2026-11-19
 
 - **`dxvkit-plus-apple`: the decoder's own buffer, no copy.** `BgraReader::next_buffer` → `DecodedBuffer` (the

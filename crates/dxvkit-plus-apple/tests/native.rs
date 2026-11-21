@@ -314,3 +314,70 @@ fn jittered_native_timing_is_frame_exact() {
         assert_eq!(to_rgba(&g, &mut r, &fr, None), seq[f as usize], "seek to {f}");
     }
 }
+
+/// A plane texture may outlive the importer that made it: wgpu destroys a texture late, once the queue is done with it
+/// (and a renderer's bind group may still hold it). The cache must stay alive until the last of its textures is gone.
+/// Red before 0.15.2: SIGSEGV in `CVMetalTextureCache::bufferBackingNotInUse` (GlancEhr's probe and analysis threads
+/// open short-lived decks, 2026-11-21).
+#[test]
+fn a_plane_texture_outlives_its_texture_cache() {
+    let g = Gpu::headless().unwrap();
+    let mut r = FrameRenderer::new(&g.device);
+    let mut rd = AppleBackend.open(&fixture("tiles_h264.mp4"), layout(b"avc1", false)).unwrap();
+    for round in 0..12 {
+        let cache = TextureCacheImporter::new(&g.device).unwrap();
+        let fr = rd.frame(round).unwrap();
+        let textures: Vec<wgpu::Texture> = cache.import(&g.device, &fr).unwrap().into_iter().map(|p| p.texture).collect();
+        let n = NativePlanes { textures: &textures, layout: fr.layout, matrix: fr.matrix, width: fr.width, height: fr.height };
+        r.render_native(&g.device, &g.queue, &n).unwrap();
+        // The importer goes first, while its textures are still in flight and bound.
+        drop(cache);
+        drop(textures);
+        drop(fr);
+        g.queue.submit([]);
+        let _ = g.device.poll(wgpu::PollType::wait_indefinitely());
+    }
+    drop(r);
+    g.queue.submit([]);
+    let _ = g.device.poll(wgpu::PollType::wait_indefinitely());
+}
+
+/// Two threads on one device: one imports through a cache and flushes it while the other's submissions make wgpu
+/// release the first one's finished textures (`Queue::maintain` frees every finished texture on the device, on
+/// whichever thread submits). Red before 0.15.2: SIGSEGV in `CVMetalTextureCache::bufferBackingNotInUse` (GlancEhr's
+/// probe and analysis threads beside its show, 2026-11-21).
+#[test]
+fn textures_released_on_another_thread_while_the_cache_works() {
+    let g = Gpu::headless().unwrap();
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut threads = Vec::new();
+    for t in 0..4u32 {
+        let (g, stop) = (g.clone(), stop.clone());
+        threads.push(std::thread::spawn(move || {
+            let cache = TextureCacheImporter::new(&g.device).unwrap();
+            let mut r = FrameRenderer::new(&g.device);
+            let mut rd = AppleBackend.open(&fixture("tiles_h264.mp4"), layout(b"avc1", false)).unwrap();
+            let mut i = t;
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                let fr = rd.frame(i % 24).unwrap();
+                let textures: Vec<wgpu::Texture> = cache.import(&g.device, &fr).unwrap().into_iter().map(|p| p.texture).collect();
+                let n = NativePlanes { textures: &textures, layout: fr.layout, matrix: fr.matrix, width: fr.width, height: fr.height };
+                r.render_native(&g.device, &g.queue, &n).unwrap();
+                cache.flush();
+                i += 1;
+                if i % 7 == 0 {
+                    // A short-lived importer, as a probe's deck: gone while its textures are in flight.
+                    let c2 = TextureCacheImporter::new(&g.device).unwrap();
+                    let tx: Vec<wgpu::Texture> = c2.import(&g.device, &fr).unwrap().into_iter().map(|p| p.texture).collect();
+                    let n = NativePlanes { textures: &tx, layout: fr.layout, matrix: fr.matrix, width: fr.width, height: fr.height };
+                    r.render_native(&g.device, &g.queue, &n).unwrap();
+                }
+            }
+        }));
+    }
+    std::thread::sleep(std::time::Duration::from_secs(6));
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    for t in threads {
+        t.join().unwrap();
+    }
+}

@@ -28,6 +28,7 @@ use objc2_core_video::{CVMetalTexture, CVMetalTextureCache, CVMetalTextureGetTex
 use objc2_io_surface::IOSurfaceRef;
 use objc2_metal::{MTLDevice, MTLPixelFormat, MTLStorageMode, MTLTexture, MTLTextureDescriptor, MTLTextureType, MTLTextureUsage};
 use std::ptr::NonNull;
+use std::sync::{Arc, Mutex};
 
 /// One imported plane.
 pub struct Plane {
@@ -149,17 +150,32 @@ unsafe impl Send for CvTexture {}
 // SAFETY: as above — no access through `&CvTexture`.
 unsafe impl Sync for CvTexture {}
 
+/// The cache and the lock every use of it takes. A plane texture holds this too, so the cache lives until the last
+/// of its textures is gone, and the texture's release (CoreVideo hands the backing back to the cache) never runs
+/// beside a create or a flush: wgpu releases a finished texture in `Queue::maintain`, on whichever thread submits
+/// next (v0.15.2: two threads on one device crashed in `CVMetalTextureCache::bufferBackingNotInUse`).
+struct Shared {
+    cache: CFRetained<CVMetalTextureCache>,
+    lock: Mutex<()>,
+}
+
+impl Shared {
+    fn lock(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+// SAFETY: the cache is a CoreFoundation object with atomic retain/release; every call into it (create, flush, and a
+// texture's release) is made under `lock`.
+unsafe impl Send for Shared {}
+// SAFETY: as above.
+unsafe impl Sync for Shared {}
+
 /// The `CVMetalTextureCache` import route (see the module docs). Build one per wgpu device and
 /// reuse it: the cache recycles its plane textures across frames.
 pub struct TextureCacheImporter {
-    cache: CFRetained<CVMetalTextureCache>,
+    shared: Arc<Shared>,
 }
-
-// SAFETY: CVMetalTextureCache is documented thread-safe (internally synchronised); we only create
-// textures through it.
-unsafe impl Send for TextureCacheImporter {}
-// SAFETY: as above.
-unsafe impl Sync for TextureCacheImporter {}
 
 impl TextureCacheImporter {
     /// An importer for `device` (must be a Metal device).
@@ -176,7 +192,7 @@ impl TextureCacheImporter {
         }
         // SAFETY: CVMetalTextureCacheCreate returns the cache at +1 (Create rule); we take ownership.
         let cache = unsafe { CFRetained::from_raw(ptr) };
-        Ok(TextureCacheImporter { cache })
+        Ok(TextureCacheImporter { shared: Arc::new(Shared { cache, lock: Mutex::new(()) }) })
     }
 
     /// The frame's planes on `device` through the cache (same layout as [`import`]).
@@ -194,11 +210,13 @@ impl TextureCacheImporter {
                 return Err(MediaError::Platform(format!("plane {index} is empty")));
             }
             let mut tex_out: *mut CVMetalTexture = std::ptr::null_mut();
+            let guard = self.shared.lock();
             // SAFETY: a live cache and pixel buffer (an image buffer), no attributes, and a valid
             // out-pointer; the format and plane size come from the buffer's own IOSurface.
             let status = unsafe {
-                CVMetalTextureCache::create_texture_from_image(None, &self.cache, &buffer.0, None, mtl_format, w, h, index, NonNull::from(&mut tex_out))
+                CVMetalTextureCache::create_texture_from_image(None, &self.shared.cache, &buffer.0, None, mtl_format, w, h, index, NonNull::from(&mut tex_out))
             };
+            drop(guard);
             let ptr = NonNull::new(tex_out).ok_or_else(|| MediaError::Platform(format!("CVMetalTextureCacheCreateTextureFromImage failed ({status})")))?;
             // SAFETY: the Create rule — the CVMetalTexture is returned at +1; we take ownership.
             let cv = unsafe { CFRetained::from_raw(ptr) };
@@ -206,7 +224,7 @@ impl TextureCacheImporter {
                 return Err(MediaError::Platform(format!("CVMetalTextureCacheCreateTextureFromImage failed ({status})")));
             }
             let raw = CVMetalTextureGetTexture(&cv).ok_or_else(|| MediaError::Platform("CVMetalTextureGetTexture returned nil".into()))?;
-            let (keep_tex, keep_buf) = (CvTexture(cv), buffer.clone());
+            let (keep_tex, keep_buf, keep_cache) = (CvTexture(cv), buffer.clone(), self.shared.clone());
             let texture = wrap(
                 device,
                 raw,
@@ -214,8 +232,12 @@ impl TextureCacheImporter {
                 width,
                 height,
                 Box::new(move || {
+                    // The texture back to its cache under the cache's lock, then the buffer, then (last) the cache.
+                    let guard = keep_cache.lock();
                     drop(keep_tex);
+                    drop(guard);
                     drop(keep_buf);
+                    drop(keep_cache);
                 }),
             );
             out.push(Plane { texture, format, width, height, surface_id: surface.id() });
@@ -225,6 +247,7 @@ impl TextureCacheImporter {
 
     /// Let the cache release textures nobody holds any more (call once per frame or so).
     pub fn flush(&self) {
-        self.cache.flush(0);
+        let _guard = self.shared.lock();
+        self.shared.cache.flush(0);
     }
 }
