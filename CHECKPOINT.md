@@ -1,5 +1,28 @@
 # DXVKit-Plus CHECKPOINT
 
+Wave: w13-container-video (v0.17.0) — CLOSED 2026-12-08. Brief: the macrate-rs session
+(~/claude-handoffs/macrate-rs_2026-12-08_length-size-other-containers_brief.md). Machine: the home machine.
+
+## DONE
+- `container_video`: length, rate and size of Matroska / WebM, AVI and MXF files from their headers (public);
+  `names`: 74 QuickTime FourCCs named (ffprobe-checked), DNxHD / DNxHR by the VC-3 compression ID
+  (`vc3_name`, `track_codec_label`, `Movie::read_sample_head`). docs/handoffs/w13-container-video.md.
+- Gates: fmt, clippy (release + debug), 280 tests / 0 failed (GPU required; zstd-rust 280 / 0), deny, fuzz 0
+  crashes, path guard. Real muxers: 46 / 46 agree with ffprobe (docs/data/w13-container-video/).
+
+## NEXT
+- Consumer: glance-core (glance-library's header read), then MaCrate 0.18.2.
+
+## STATE
+- Tag v0.17.0.
+
+## OPEN
+
+## IDEAS
+- AVI OpenDML `dmlh` total frames; MXF SegmentedFrame heights (neither seen in a file here).
+
+---
+## Previous wave
 Wave: w12-container-codecs (v0.16.0) — CLOSED 2026-12-08. Brief: the macrate-rs session
 (~/claude-handoffs/macrate-rs_2026-12-08_codec-labels-all-formats-and-tidy_brief.md). Machine: the home machine.
 

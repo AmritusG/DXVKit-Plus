@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.17.0 — 2026-12-08
+
+**Length, frame rate and size of Matroska / WebM, AVI and MXF files, from their headers; DNxHD / DNxHR and
+the other QuickTime FourCCs named** (made from macrate-rs's length-size-other-containers brief: MaCrate showed no
+length or size for these files and re-read them on every launch, and showed DNxHD in a MOV as `AVdn`).
+
+- **`dxvkit-plus-core` — `container_codec::container_video(path)` / `container_video_in(&dyn ReadAt)`** (new, public)
+  → `ContainerVideo { container, tag, duration, frame_rate, size }`; each number `None` when the headers do not state
+  it (or state an impossible value). `container_video_codec` is now `container_video(..)?.codec()`, unchanged in what
+  it returns. Clean room, from the same sources as 0.16.0:
+  - Matroska / WebM (RFC 8794 / 9559): `Info` `Duration` × `TimestampScale`; the first video track's
+    `DefaultDuration` (rate = 10⁹ ÷ ns) and `Video` `PixelWidth` × `PixelHeight` less `PixelCrop*`, turned by a
+    quarter `ProjectionPoseRoll`. `Info` and `Tracks` found by the Segment walk or through the `SeekHead`.
+  - AVI (Microsoft's `AVIMAINHEADER` / `AVISTREAMHEADER` / `BITMAPINFOHEADER`): the first `vids` stream's
+    `dwRate` ÷ `dwScale` and `dwLength`, `biWidth` × |`biHeight`| (else `avih` `dwWidth` × `dwHeight`). A length
+    whose frames (each a chunk of at least 8 bytes) cannot fit in the file is not a length (a streamed writer's
+    placeholder).
+  - MXF (SMPTE ST 377-1 and the SMPTE registry's Groups, Elements, Types and Labels): the first picture
+    descriptor's `Sample Rate` and `Display` (else `Sampled`, else `Stored`) size, a field's height counted twice
+    for `Frame Layout` separate fields; the length of the material package's first picture track (`Package
+    Tracks` → timeline track `Edit Rate` + sequence `Length`, data definition = picture essence track), else the
+    descriptor's `Container Duration`. The footer's metadata fills what the header leaves unsaid.
+- **`names`**: `codec_name` names the QuickTime / MP4 sample entries Swift Glance shows raw — `AVdn` DNxHD, `AVdh`
+  DNxHR, `png ` PNG, `CFHD` CineForm, `nclc` NotchLC, uncompressed YUV / RGB (`2vuy` `v210` `r210` …), DV / DVCPRO
+  HD, MPEG-1 / MPEG-2 / XDCAM / HDV / IMX, AVC-Intra, JPEG 2000, TIFF, GIF, Cinepak, Sorenson, H.263, VP8, Dolby
+  Vision `dvhe`, FFV1, HuffYUV, Ut Video — each one checked by filing a stream under the FourCC and asking ffprobe
+  (`dvh1`, also DVCPRO HD, and FourCCs ffprobe does not know stay unnamed). `vc3_name(frame)`: DNxHD or DNxHR by
+  the compression ID at byte 0x28 of a VC-3 frame (IDs from the SMPTE registry; the position confirmed on frames
+  whose MXF label states the ID). `track_codec_label(movie, track)`: a DNx track by its first frame, else by FourCC;
+  `MediaInfo::codec_name` uses it. `Movie::read_sample_head` reads a frame header without the frame.
+- Tests: `tests/container_video.rs` (12; negative controls: without the field doubling, the AVI fit check or the
+  `Info` seek, one test fails each). Against ffprobe on 46 files from FFmpeg 9's muxers (scratch, not committed;
+  `docs/data/w13-container-video/real-muxers.txt`): 46 / 46 agree on length, rate and size, streamed files left
+  blank. Fuzz `headers` 60 s × 8: 257 M execs, 0 crashes, 0 hangs.
+
 ## 0.16.0 — 2026-12-08
 
 **The codec of Matroska / WebM, AVI and MXF files, from their headers** (made from macrate-rs's

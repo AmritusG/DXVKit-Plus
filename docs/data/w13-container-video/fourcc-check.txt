@@ -1,0 +1,78 @@
+# names::codec_name 0.17.0: each FourCC added, filed under a stream (a PNG MOV, a Ut Video MOV for Ut Video) by rewriting the sample entry, and ffprobe (FFmpeg 9.0.2) asked which codec it is.
+# Left out after this check: dvh1 (ffprobe: dvvideo, DVCPRO HD; also Dolby Vision HEVC), xd52 xd53 xd56 xd57 xd58 v216 UQY0 UQY2 UQRG UQRA (unknown to ffprobe).
+# Raw FourCCs FFmpeg 9's MOV / MP4 muxers write (31 files, one per encoder): 21 shown raw before 0.17.0 (2vuy AVdh AVdn CFHD FFV1 HFYU SVQ1 ULY0 ai5p cvid dvcp gif h263 m1v m2v1 mjp2 png r210 tiff v210 xd5e), all named now.
+'AVdn'   DNxHD             dnxhd        ok
+'AVdh'   DNxHR             dnxhd        ok
+'png '   PNG               png          ok
+'CFHD'   CineForm          cfhd         ok
+'nclc'   NotchLC           notchlc      ok
+'tiff'   TIFF              tiff         ok
+'gif '   GIF               gif          ok
+'mjp2'   JPEG 2000         jpeg2000     ok
+'cvid'   Cinepak           cinepak      ok
+'SVQ1'   Sorenson Video    svq1         ok
+'SVQ3'   Sorenson Video 3  svq3         ok
+'h263'   H.263             h263         ok
+'s263'   H.263             h263         ok
+'vp08'   VP8               vp8          ok
+'dvhe'   HEVC              hevc         ok
+'dva1'   H.264             h264         ok
+'dvav'   H.264             h264         ok
+'ai5p'   H.264             h264         ok
+'ai5q'   H.264             h264         ok
+'ai52'   H.264             h264         ok
+'ai53'   H.264             h264         ok
+'ai55'   H.264             h264         ok
+'ai56'   H.264             h264         ok
+'ai1p'   H.264             h264         ok
+'ai1q'   H.264             h264         ok
+'ai12'   H.264             h264         ok
+'ai13'   H.264             h264         ok
+'ai15'   H.264             h264         ok
+'ai16'   H.264             h264         ok
+'AVin'   H.264             h264         ok
+'m1v '   MPEG-1            mpeg1video   ok
+'mp1v'   MPEG-1            mpeg1video   ok
+'m2v1'   MPEG-2            mpeg2video   ok
+'mp2v'   MPEG-2            mpeg2video   ok
+'mx3n'   MPEG-2            mpeg2video   ok
+'mx3p'   MPEG-2            mpeg2video   ok
+'mx4n'   MPEG-2            mpeg2video   ok
+'mx4p'   MPEG-2            mpeg2video   ok
+'mx5n'   MPEG-2            mpeg2video   ok
+'mx5p'   MPEG-2            mpeg2video   ok
+'xdhd'   MPEG-2            mpeg2video   ok
+'xdh2'   MPEG-2            mpeg2video   ok
+'dvc '   DV                dvvideo      ok
+'dvcp'   DV                dvvideo      ok
+'dvpp'   DV                dvvideo      ok
+'dv5n'   DV                dvvideo      ok
+'dv5p'   DV                dvvideo      ok
+'dvh2'   DV                dvvideo      ok
+'dvh3'   DV                dvvideo      ok
+'dvh5'   DV                dvvideo      ok
+'dvh6'   DV                dvvideo      ok
+'dvhp'   DV                dvvideo      ok
+'dvhq'   DV                dvvideo      ok
+'raw '   Uncompressed      rawvideo     ok
+'2vuy'   Uncompressed      rawvideo     ok
+'yuv2'   Uncompressed      rawvideo     ok
+'v210'   Uncompressed      v210         ok
+'v308'   Uncompressed      rawvideo     ok
+'v408'   Uncompressed      rawvideo     ok
+'v410'   Uncompressed      rawvideo     ok
+'r210'   Uncompressed      r210         ok
+'R10k'   Uncompressed      r10k         ok
+'b64a'   Uncompressed      rawvideo     ok
+'b48r'   Uncompressed      rawvideo     ok
+'FFV1'   FFV1              ffv1         ok
+'HFYU'   HuffYUV           huffyuv      ok
+'ULRG'   Ut Video          utvideo      ok
+'ULRA'   Ut Video          utvideo      ok
+'ULY0'   Ut Video          utvideo      ok
+'ULY2'   Ut Video          utvideo      ok
+'ULY4'   Ut Video          utvideo      ok
+'ULH0'   Ut Video          utvideo      ok
+'ULH2'   Ut Video          utvideo      ok
+'ULH4'   Ut Video          utvideo      ok
+74 FourCCs, 74 agree, 0 differ

@@ -12,7 +12,7 @@
 //! `lmbd` restricts the corpus to the LMBD vectors (the reader alone); `lmbx` to the LMBX vectors
 //! and their frame bitstreams (container + bitstream parser + decoder, parallel and sequential
 //! decodes compared); `headers` to the Matroska / WebM, AVI and MXF headers (`container_codec`,
-//! 0.16.0); `dxv` to DXV packets and
+//! 0.16.0; and `container_video`, its length, rate and size, 0.17.0); `dxv` to DXV packets and
 //! DXV movies. With `DXVKIT_DIR=<a DXVKit checkout>` its full vector streams join the corpus (the
 //! Resolume-encoder streams carry the entropy-coded HQ opcodes; never committed here).
 //!
@@ -28,7 +28,7 @@
 
 use dxvkit_plus_core::MediaError;
 use dxvkit_plus_core::container::{Codec, MemSource, Movie, first_video_fourcc_in};
-use dxvkit_plus_core::container_codec::container_video_codec_in;
+use dxvkit_plus_core::container_codec::{container_video_codec_in, container_video_in};
 use dxvkit_plus_core::lmbd::LmbdFile;
 use dxvkit_plus_core::source::{PixelFormat, Plane, PlaneSink, Shading, planes_to_rgba};
 use dxvkit_plus_core::{dxv, hap};
@@ -136,6 +136,31 @@ fn header_seeds() -> Vec<Vec<u8>> {
     for (run_in, footer) in [(0, false), (17, false), (0, true)] {
         let sound = headers::descriptor(0x42, Some(headers::container(0x01, 0x06, 0x01)), None);
         out.push(headers::mxf(run_in, &[sound, headers::descriptor(0x28, Some(headers::container(0x0A, 0x11, 0x01)), Some(coding))], footer));
+    }
+    // 0.17.0: the length, rate and size fields.
+    let video = headers::video_element(Some(1920), Some(1088), [0, 8, 0, 0], Some(90.0));
+    for layout in [Layout::TracksFirst, Layout::AllAfterCluster] {
+        out.push(headers::mkv_raw(
+            "matroska",
+            headers::info(Some(1_000_000), Some(2502.0), false),
+            headers::video_entry("V_MPEG4/ISO/AVC", Some(33_366_667), &video),
+            layout,
+        ));
+    }
+    let mut s = headers::vids(*b"MJPG");
+    (s.scale, s.rate, s.length) = (1001, 30000, 4);
+    out.push(headers::avi_sized(&[headers::auds(), s], false, (640, 360)));
+    let picture = headers::Picture {
+        rate: Some((30000, 1001)),
+        container_duration: Some(45),
+        stored: Some((1920, 544)),
+        display: Some((1920, 540)),
+        layout: Some(1),
+        ..headers::Picture::default()
+    };
+    let package = headers::material_package(&[(headers::SOUND_TRACK, (48000, 1), 72072), (headers::PICTURE_TRACK, (30000, 1001), 45)]);
+    for footer in [false, true] {
+        out.push(headers::mxf(0, &[vec![headers::picture_descriptor(0x28, coding, &picture)], package.clone()].concat(), footer));
     }
     out
 }
@@ -304,6 +329,7 @@ fn run_one(seed: &Seed, data: &[u8], r: &mut Rng) {
             // Matroska / AVI / MXF header readers.
             let _ = first_video_fourcc_in(&MemSource(Arc::clone(&src)));
             let _ = container_video_codec_in(&MemSource(Arc::clone(&src))).map(|c| c.name());
+            let _ = container_video_in(&MemSource(Arc::clone(&src))).map(|v| (v.codec_name(), v.duration, v.frame_rate, v.size));
             if let Ok(m) = Movie::from_source(Arc::new(MemSource(src))) {
                 for d in &m.damaged {
                     let _ = (d.codec(), d.error.code());

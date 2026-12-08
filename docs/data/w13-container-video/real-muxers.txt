@@ -1,0 +1,50 @@
+# DXVKit Plus 0.17.0 container_video vs ffprobe (FFmpeg 9.0.2) on 46 files written by FFmpeg's muxers from testsrc2 (scratch, never committed; generators mkmedia.sh then mkmedia2.sh in this folder).
+# Columns: file, codec name, length ours / ffprobe's (format duration; AVI: the video stream's), rate ours / r_frame_rate, size ours / width x height (rotation applied), read time (first read, cold).
+# live.*: written to a pipe (no seeking back); ffprobe's 2623.2 s for live.avi is its own estimate, the header's dwLength is a placeholder that cannot fit in the file: blank.
+av1.mkv              AV1            len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   283us  ok
+av1.webm             AV1            len   0.408000 /   0.408000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   203us  ok
+cinepak.avi          Cinepak        len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size   320x240 /   320x240   204us  ok
+dnxhd.avi            Uncompressed   len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size 1920x1080 / 1920x1080   210us  ok
+dnxhd.mxf            DNxHD          len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size 1920x1080 / 1920x1080   345us  ok
+dnxhd_i.mxf          DNxHD          len   0.500500 /   0.500500  rate  29.970030 /  29.970030  size 1920x1080 / 1920x1080   369us  ok
+dnxhr.mkv            DNxHR          len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   221us  ok
+dnxhr_50.mxf         DNxHR          len   1.000000 /   1.000000  rate  50.000000 /  50.000000  size 1920x1080 / 1920x1080   349us  ok
+dnxhr_lb.mxf         DNxHR          len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   333us  ok
+dv.avi               DV             len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size   720x576 /   720x576   201us  ok
+dv.mxf               DV             len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size   720x576 /   720x576   328us  ok
+ffv1.avi             FFV1           len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   200us  ok
+ffv1.mkv             FFV1           len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   216us  ok
+h264.avi             H.264          len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   196us  ok
+h264.mkv             H.264          len   0.421000 /   0.421000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   200us  ok
+h264.mxf             H.264          len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   371us  ok
+h264_2997.avi        H.264          len   1.501500 /   1.501500  rate  29.970030 /  29.970030  size 1920x1080 / 1920x1080   199us  ok
+h264_2997.mkv        H.264          len   2.502000 /   2.502000  rate  29.970031 /  29.970030  size 1920x1080 / 1920x1080   205us  ok
+h264_2997.mxf        H.264          len   1.501500 /   1.501500  rate  29.970030 /  29.970030  size  1280x720 /  1280x720   350us  ok
+hevc.mkv             HEVC           len   0.421000 /   0.421000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   202us  ok
+hevc_60.mkv          HEVC           len   3.050000 /   3.050000  rate  60.000002 /  60.000000  size   640x360 /   640x360   208us  ok
+huffyuv.avi          HuffYUV        len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   204us  ok
+jpeg2000.mxf         JPEG 2000      len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   363us  ok
+live.avi             Motion JPEG    len          - / 2623.200000  rate  25.000000 /  25.000000  size   640x360 /   640x360   210us  ok
+live.mkv             H.264          len          - /          -  rate  25.000000 /  25.000000  size   640x360 /   640x360   194us  ok
+live.mxf             DNxHD          len          - /          -  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   366us  ok
+live.webm            VP8            len          - /          -  rate  25.000000 /  25.000000  size   640x360 /   640x360   208us  ok
+mjpeg.avi            Motion JPEG    len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   206us  ok
+mjpeg.mkv            Motion JPEG    len   0.421000 /   0.421000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   215us  ok
+mjpeg_60.avi         Motion JPEG    len   2.000000 /   2.000000  rate  60.000000 /  60.000000  size   800x600 /   800x600   205us  ok
+mpeg2.mxf            MPEG-2         len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   327us  ok
+mpeg2_i.mxf          MPEG-2         len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size 1920x1080 / 1920x1080   324us  ok
+opatom.mxf           MPEG-2         len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size 1920x1080 / 1920x1080   320us  ok
+opatom_dnxhd.mxf     DNxHD          len   0.600000 /   0.600000  rate  25.000000 /  25.000000  size 1920x1080 / 1920x1080   346us  ok
+prores_4444.mxf      ProRes 4444    len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   367us  ok
+prores_50.mkv        ProRes 422     len   1.200000 /   1.200000  rate  50.000000 /  50.000000  size  1280x720 /  1280x720   202us  ok
+prores_hq.mkv        ProRes 422 HQ  len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   219us  ok
+raw.avi              Uncompressed   len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   320us  ok
+rot90.mkv            H.264          len   0.800000 /   0.800000  rate  25.000000 /  25.000000  size   360x640 /   360x640   218us  ok
+utvideo.mkv          Ut Video       len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   209us  ok
+vp8.avi              VP8            len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   200us  ok
+vp8.webm             VP8            len   0.408000 /   0.408000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   214us  ok
+vp9.webm             VP9            len   0.408000 /   0.408000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   207us  ok
+vp9_23976.webm       VP9            len   1.710000 /   1.710000  rate  23.976024 /  23.976024  size  1000x562 /  1000x562   237us  ok
+xvid.avi             MPEG-4         len   0.400000 /   0.400000  rate  25.000000 /  25.000000  size  1280x720 /  1280x720   218us  ok
+xvid_23976.avi       MPEG-4         len   2.002000 /   2.002000  rate  23.976024 /  23.976024  size   720x480 /   720x480   230us  ok
+46 files, 46 agree, 0 differ

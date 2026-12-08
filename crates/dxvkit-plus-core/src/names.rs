@@ -4,7 +4,12 @@
 //! - [`codec_name`]: `DXVDetector.displayName` (glance/Sources/GlanceCore/DXVDetector.swift:28-57),
 //!   plus `Hap7` "HAP R" and `HapH` "HAP HDR", which only the Rust family plays (the HAP
 //!   specification's own names are "Hap R" and "Hap HDR", Vidvox/hap documentation/HapVideoDRAFT.md
-//!   "Names and Identifiers"; the family writes "HAP" as Swift Glance does).
+//!   "Names and Identifiers"; the family writes "HAP" as Swift Glance does). 0.17.0 names the other
+//!   sample-entry FourCCs QuickTime and MP4 files carry, which Swift Glance shows raw (DNxHD / DNxHR,
+//!   PNG, CineForm, NotchLC, uncompressed YUV / RGB, DV, MPEG-2 / XDCAM, AVC-Intra, …): each one
+//!   checked by remuxing a stream under the FourCC and asking ffprobe which codec it is.
+//! - [`vc3_name`] / [`track_codec_label`] (0.17.0): DNxHD or DNxHR by the compression ID a VC-3
+//!   frame's header states, for a track whose FourCC (`AVdn`, `AVdh`) a writer may use for either.
 //! - [`container_name`]: the file name's extension in upper case, `this container` without one
 //!   (`AVPlaybackController.inspect`, glance/Sources/Glance/AVPlaybackController.swift:84-91).
 //! - [`unsupported_message`]: `<codec> in <CONTAINER> is not supported`, else `<CONTAINER> files
@@ -41,8 +46,67 @@ pub fn codec_name(fourcc: &[u8]) -> Option<&'static str> {
         b"av01" => "AV1",
         b"vp09" => "VP9",
         b"mp4v" => "MPEG-4",
+        // 0.17.0: the other sample entries of QuickTime / MP4 files.
+        b"AVdn" => "DNxHD", // Avid's FourCCs: AVdn DNxHD, AVdh DNxHR (the frame's compression ID decides: [`track_codec_label`])
+        b"AVdh" => "DNxHR",
+        b"png " => "PNG",
+        b"CFHD" => "CineForm",
+        b"nclc" => "NotchLC",
+        b"tiff" => "TIFF",
+        b"gif " => "GIF",
+        b"mjp2" => "JPEG 2000",
+        b"cvid" => "Cinepak",
+        b"SVQ1" => "Sorenson Video",
+        b"SVQ3" => "Sorenson Video 3",
+        b"h263" | b"s263" => "H.263",
+        b"vp08" => "VP8",
+        b"dvhe" => "HEVC", // Dolby Vision (`dvh1` is also DVCPRO HD: not named)
+        b"dva1" | b"dvav" => "H.264",
+        b"ai5p" | b"ai5q" | b"ai52" | b"ai53" | b"ai55" | b"ai56" | b"ai1p" | b"ai1q" | b"ai12" | b"ai13" | b"ai15" | b"ai16" | b"AVin" => "H.264", // AVC-Intra
+        b"m1v " | b"mp1v" => "MPEG-1",
+        b"m2v1" | b"mp2v" | b"mx3n" | b"mx3p" | b"mx4n" | b"mx4p" | b"mx5n" | b"mx5p" | b"xdhd" | b"xdh2" => "MPEG-2",
+        [b'x', b'd', b'v', b'1'..=b'9' | b'a'..=b'f'] | [b'x', b'd', b'5', b'1' | b'4' | b'5' | b'9' | b'a'..=b'f'] | [b'h', b'd', b'v', b'1'..=b'9'] => {
+            "MPEG-2"
+        } // XDCAM HD / HD422, HDV
+        b"dvc " | b"dvcp" | b"dvpp" | b"dv5n" | b"dv5p" | b"dvh2" | b"dvh3" | b"dvh5" | b"dvh6" | b"dvhp" | b"dvhq" => "DV",
+        b"raw " | b"2vuy" | b"yuv2" | b"v210" | b"v308" | b"v408" | b"v410" | b"r210" | b"R10k" | b"b64a" | b"b48r" => "Uncompressed",
+        b"FFV1" => "FFV1",
+        b"HFYU" => "HuffYUV",
+        b"ULRG" | b"ULRA" | b"ULY0" | b"ULY2" | b"ULY4" | b"ULH0" | b"ULH2" | b"ULH4" => "Ut Video",
         _ => return None,
     })
+}
+
+/// DNxHD or DNxHR from the start of a VC-3 coded frame: the header prefix `00 00 02 80`, then the
+/// compression ID, a big-endian 32-bit number at byte 0x28. The IDs are the SMPTE registry's
+/// (Labels, `SMPTE VC-3 ID nnnn`): 1235–1260 DNxHD, 1270–1274 DNxHR (the resolution-independent
+/// family). An ID outside the registry, or a frame without the prefix, names nothing. The ID's
+/// position was confirmed on frames whose MXF picture coding label states the ID (FFmpeg's DNxHD
+/// and DNxHR, all six profiles).
+pub fn vc3_name(frame: &[u8]) -> Option<&'static str> {
+    (frame.get(..4)? == [0x00, 0x00, 0x02, 0x80]).then_some(())?;
+    match crate::bytes::be32(frame, 0x28)? {
+        1235 | 1237 | 1238 | 1241 | 1242 | 1243 | 1244 | 1250 | 1251 | 1252 | 1253 | 1256 | 1258 | 1259 | 1260 => Some("DNxHD"),
+        1270..=1274 => Some("DNxHR"),
+        _ => None,
+    }
+}
+
+/// The bytes of a VC-3 frame [`vc3_name`] reads.
+pub const VC3_HEADER_BYTES: usize = 0x2C;
+
+/// A video track's codec label: [`codec_label`] of its FourCC, except that a DNx track (`AVdn`,
+/// `AVdh`) is named by its first frame's compression ID when the frame states one ([`vc3_name`]).
+pub fn track_codec_label(movie: &crate::container::Movie, track: &crate::container::VideoTrack) -> String {
+    if matches!(&track.fourcc, b"AVdn" | b"AVdh") {
+        let mut head = [0u8; VC3_HEADER_BYTES];
+        if movie.read_sample_head(track, 0, &mut head).is_ok()
+            && let Some(name) = vc3_name(&head)
+        {
+            return name.to_string();
+        }
+    }
+    codec_label(&track.fourcc)
 }
 
 /// [`codec_name`], or the FourCC itself with spaces and tabs trimmed (Swift Glance's fallback).

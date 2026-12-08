@@ -445,7 +445,7 @@ fn probe_movie(base: MediaInfo, movie: &Movie, opts: &ImportOptions) -> Result<M
     let mut info = MediaInfo {
         kind,
         codec: String::from_utf8_lossy(&track.fourcc).into_owned(),
-        codec_name: crate::names::codec_label(&track.fourcc),
+        codec_name: crate::names::track_codec_label(movie, track),
         width: track.width,
         height: track.height,
         // The frames that play and their exact rate (`crate::timing`, 0.10.0).

@@ -311,7 +311,9 @@ while let Some(block) = r.read(4096)? {
   `container_name`; `names::unsupported_message(path)` is Swift Glance's "HAP Q in MOV is not
   supported" line, `container::first_video_fourcc(path)` names the codec of files whose tables are
   beyond reading, and `container_codec::container_video_codec(path)` (0.16.0) names the video codec
-  of Matroska / WebM, AVI and MXF files from their headers.
+  of Matroska / WebM, AVI and MXF files from their headers; `container_codec::container_video(path)`
+  (0.17.0) adds their length, frame rate and picture size where the headers state them. A DNx track in
+  a MOV is named DNxHD or DNxHR by its first frame's compression ID (`names::track_codec_label`).
 - **GPU size.** `Gpu::headless` asks for the adapter's largest texture (up to 16384); a frame larger
   than the device holds is `GpuError::Unsupported` with the numbers (`check_device_size`), never a
   wgpu validation error and a blank texture.

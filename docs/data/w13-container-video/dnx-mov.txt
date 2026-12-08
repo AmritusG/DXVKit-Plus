@@ -1,0 +1,9 @@
+# names::track_codec_label on MOV files from FFmpeg 9's DNxHD encoder (dnxhd -b:v 120M 1080p; dnxhr_* profiles), and two with the sample-entry FourCC swapped (a writer that files DNxHR under AVdn, DNxHD under AVdh). Columns: file, FourCC, label.
+dnxhd_as_AVdh.mov	AVdh	DNxHD
+dnxhd.mov	AVdn	DNxHD
+dnxhr_444.mov	AVdh	DNxHR
+dnxhr_hq_as_AVdn.mov	AVdn	DNxHR
+dnxhr_hq.mov	AVdh	DNxHR
+dnxhr_hqx.mov	AVdh	DNxHR
+dnxhr_lb.mov	AVdh	DNxHR
+dnxhr_sq.mov	AVdh	DNxHR

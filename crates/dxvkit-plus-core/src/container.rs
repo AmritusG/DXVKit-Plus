@@ -1553,4 +1553,15 @@ impl Movie {
         buf.resize(size as usize, 0);
         self.source.read_exact_at(off, buf).map_err(|e| MediaError::Io(e.to_string()))
     }
+
+    /// The first `buf.len()` bytes of one sample (0.17.0: a frame header, without reading the frame).
+    /// Fails when the sample is shorter than `buf` or lies past the end of the file.
+    pub fn read_sample_head(&self, track: &VideoTrack, index: u32, buf: &mut [u8]) -> Result<(), MediaError> {
+        let &(off, size) = track.samples.get(index as usize).ok_or(MediaError::Range { index, count: track.frame_count() })?;
+        let want = buf.len() as u64;
+        if want > u64::from(size) || off > self.source.size() || want > self.source.size().saturating_sub(off) {
+            return Err(MediaError::Corrupt(format!("sample {index} is shorter than {want} bytes or cut off")));
+        }
+        self.source.read_exact_at(off, buf).map_err(|e| MediaError::Io(e.to_string()))
+    }
 }
