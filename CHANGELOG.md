@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.16.0 — 2026-12-08
+
+**The codec of Matroska / WebM, AVI and MXF files, from their headers** (made from macrate-rs's
+codec-labels-all-formats brief: MaCrate shows and sorts by every clip's codec, and these containers showed none).
+
+- **`dxvkit-plus-core` — `container_codec`** (new, public): `container_video_codec(path)` /
+  `container_video_codec_in(&dyn ReadAt)` → `ContainerCodec { container: ContainerKind, tag: CodecTag }`, and
+  `ContainerCodec::name()` (`H.264`, `VP9`, `ProRes 422 HQ`, `HAP Q`, `DNxHR`, …; `None` for an identifier without a
+  name: nothing is guessed). Header reads only, by content (never the file name), every length hostile, each header
+  read capped at 16 MiB:
+  - Matroska / WebM (RFC 8794, RFC 9559): the first video `TrackEntry`'s `CodecID`, found by walking the Segment or
+    through the `SeekHead` when `Tracks` follows the first `Cluster`; unknown-size Segments read. The FourCC in
+    `CodecPrivate` names `V_MS/VFW/FOURCC` (HAP, DXV, Ut Video, … in MKV), `V_QUICKTIME` and `V_PRORES` tracks.
+  - AVI (Microsoft's AVI RIFF reference): the first `vids` stream's `strf` `biCompression`, else its `fccHandler`.
+  - MXF (SMPTE ST 377-1, the SMPTE registry's labels and groups): the header metadata's picture descriptors, their
+    Picture Essence Coding label (else the Essence Container label), the footer's metadata when the header has none,
+    a run-in of up to 64 KiB, `HeaderByteCount` counted from the primer pack after the KAG fill. VC-3 IDs 1270–1274
+    are DNxHR, the others DNxHD.
+  - `matroska_codec_name`, `vfw_codec_name`, `mxf_codec_name` name the identifiers on their own; where a codec has a
+    name in `names::codec_name`, it is that name.
+- Tests: `tests/container_codec.rs` (12: every codec ID / FourCC / label per container, the layouts, the
+  nothing-to-say cases; headers written by `tests/support/headers.rs`). A negative control: without the fill skip,
+  the 3 MXF tests fail. Against ffprobe on 29 files written by FFmpeg's muxers (scratch, not committed): 29 / 29 agree.
+  The fuzzer walks the headers too (`fuzz -- <s> <threads> headers`).
+- `names::unsupported_message` is unchanged (Swift Glance's own Matroska scan).
+
 ## 0.15.2 — 2026-11-21
 
 - **`dxvkit-plus-apple`: a crash in the `CVMetalTextureCache` import route fixed.** wgpu releases a finished texture in

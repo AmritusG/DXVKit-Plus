@@ -25,6 +25,8 @@
 //! - [`cache`]: a frame cache with read-ahead on worker threads; a miss decodes the exact frame.
 //! - [`transport`]: an exact-time playhead — loop, bounce, once, random; forward, reverse, any
 //!   rational speed; frame-exact seek, step, scrub, cues; beat and timecode sync.
+//! - [`container_codec`]: the video codec of a Matroska / WebM, AVI or MXF file from its headers
+//!   alone (0.16.0).
 //! - [`names`]: codec and container display names, and the line for a file nothing plays.
 //! - [`time`]: exact integer media time ([`time::Tick`]) and timecode formatting.
 //! - [`timing`]: what "frame n" means — every frame's real start through the edit list, the exact
@@ -38,6 +40,7 @@ pub mod bc7;
 mod bytes;
 pub mod cache;
 pub mod container;
+pub mod container_codec;
 pub mod dxv;
 mod error;
 pub mod hap;

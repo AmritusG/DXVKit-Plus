@@ -6,12 +6,13 @@
 //! Ported from Loombda-rs `crates/loombda-media/examples/fuzz_media.rs` (Amrit's).
 //!
 //! ```text
-//! cargo run --release -p dxvkit-plus-core --example fuzz -- <seconds> <threads> [all|lmbd|dxv|lmbx]
+//! cargo run --release -p dxvkit-plus-core --example fuzz -- <seconds> <threads> [all|lmbd|dxv|lmbx|headers]
 //! ```
 //!
 //! `lmbd` restricts the corpus to the LMBD vectors (the reader alone); `lmbx` to the LMBX vectors
 //! and their frame bitstreams (container + bitstream parser + decoder, parallel and sequential
-//! decodes compared); `dxv` to DXV packets and
+//! decodes compared); `headers` to the Matroska / WebM, AVI and MXF headers (`container_codec`,
+//! 0.16.0); `dxv` to DXV packets and
 //! DXV movies. With `DXVKIT_DIR=<a DXVKit checkout>` its full vector streams join the corpus (the
 //! Resolume-encoder streams carry the entropy-coded HQ opcodes; never committed here).
 //!
@@ -27,6 +28,7 @@
 
 use dxvkit_plus_core::MediaError;
 use dxvkit_plus_core::container::{Codec, MemSource, Movie, first_video_fourcc_in};
+use dxvkit_plus_core::container_codec::container_video_codec_in;
 use dxvkit_plus_core::lmbd::LmbdFile;
 use dxvkit_plus_core::source::{PixelFormat, Plane, PlaneSink, Shading, planes_to_rgba};
 use dxvkit_plus_core::{dxv, hap};
@@ -35,6 +37,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+#[path = "../../../tests/support/headers.rs"]
+mod headers;
 #[path = "../../../tests/support/qt_movie.rs"]
 mod qt_movie;
 
@@ -112,7 +116,28 @@ fn corpus(dirs: &[PathBuf]) -> Vec<Seed> {
         seeds.push(Seed::Hap { frame, w: 16, h: 16 });
     }
     seeds.push(Seed::File(qt_movie::movie(Some((1, 30_000, 1_001, 30, 107_892)))));
+    seeds.extend(header_seeds().into_iter().map(Seed::File));
     seeds
+}
+
+/// 0.16.0: Matroska / WebM, AVI and MXF headers for `container_codec` (every layout the tests write).
+fn header_seeds() -> Vec<Vec<u8>> {
+    use headers::{Layout, Track};
+    let bih = headers::bitmapinfoheader(*b"Hap1");
+    let mut out = Vec::new();
+    for layout in [Layout::TracksFirst, Layout::TracksAfterCluster, Layout::UnknownSegmentSize] {
+        out.push(headers::mkv("webm", &[Track { kind: 2, codec: "A_OPUS", private: &[] }, headers::video("V_VP9")], layout));
+        out.push(headers::mkv("matroska", &[Track { kind: 1, codec: "V_MS/VFW/FOURCC", private: &bih }], layout));
+        out.push(headers::mkv("matroska", &[Track { kind: 1, codec: "V_PRORES", private: b"apch" }], layout));
+    }
+    out.push(headers::avi(&[headers::auds(), headers::vids(*b"H264")], true));
+    out.push(headers::avi(&[headers::vids(*b"Hap1")], false));
+    let coding = headers::coding(0x0D, [0x71, 0x24, 0x00, 0x00]);
+    for (run_in, footer) in [(0, false), (17, false), (0, true)] {
+        let sound = headers::descriptor(0x42, Some(headers::container(0x01, 0x06, 0x01)), None);
+        out.push(headers::mxf(run_in, &[sound, headers::descriptor(0x28, Some(headers::container(0x0A, 0x11, 0x01)), Some(coding))], footer));
+    }
+    out
 }
 
 struct Rng(u64);
@@ -275,8 +300,10 @@ fn run_one(seed: &Seed, data: &[u8], r: &mut Rng) {
         }
         Seed::File(_) => {
             let src: Arc<[u8]> = Arc::from(data);
-            // 0.9.0: the lenient first-video-track reader walks the same bytes.
+            // 0.9.0: the lenient first-video-track reader walks the same bytes; 0.16.0: so do the
+            // Matroska / AVI / MXF header readers.
             let _ = first_video_fourcc_in(&MemSource(Arc::clone(&src)));
+            let _ = container_video_codec_in(&MemSource(Arc::clone(&src))).map(|c| c.name());
             if let Ok(m) = Movie::from_source(Arc::new(MemSource(src))) {
                 for d in &m.damaged {
                     let _ = (d.codec(), d.error.code());
@@ -379,6 +406,11 @@ fn main() {
             Seed::File(b) => Movie::from_source(Arc::new(MemSource(Arc::from(b.as_slice())))).is_ok_and(|m| m.track(Codec::Dxv).is_some()),
             _ => false,
         }),
+        // 0.16.0: the Matroska / AVI / MXF headers alone.
+        "headers" => {
+            let h = header_seeds();
+            all.retain(|s| matches!(s, Seed::File(b) if h.contains(b)));
+        }
         _ => {}
     }
     let seeds = Arc::new(all);

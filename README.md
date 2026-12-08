@@ -310,7 +310,8 @@ while let Some(block) = r.read(4096)? {
   premultiplied / unstated — a DXV clip's alpha is the user's choice), `codec_name` and
   `container_name`; `names::unsupported_message(path)` is Swift Glance's "HAP Q in MOV is not
   supported" line, `container::first_video_fourcc(path)` names the codec of files whose tables are
-  beyond reading.
+  beyond reading, and `container_codec::container_video_codec(path)` (0.16.0) names the video codec
+  of Matroska / WebM, AVI and MXF files from their headers.
 - **GPU size.** `Gpu::headless` asks for the adapter's largest texture (up to 16384); a frame larger
   than the device holds is `GpuError::Unsupported` with the numbers (`check_device_size`), never a
   wgpu validation error and a blank texture.

@@ -1,5 +1,28 @@
 # DXVKit-Plus CHECKPOINT
 
+Wave: w12-container-codecs (v0.16.0) — CLOSED 2026-12-08. Brief: the macrate-rs session
+(~/claude-handoffs/macrate-rs_2026-12-08_codec-labels-all-formats-and-tidy_brief.md). Machine: the home machine.
+
+## DONE
+- `container_codec`: the video codec of Matroska / WebM, AVI and MXF files from their headers (public), names per
+  container, `None` for an unknown identifier. docs/handoffs/w12-container-codecs.md.
+- Gates: fmt, clippy (release + debug), 268 tests / 0 failed (GPU required), deny, fuzz 0 crashes, path guard.
+  Real muxers: 29 / 29 agree with ffprobe.
+
+## NEXT
+- Consumer: glance-core (glance-library's header read), then MaCrate 0.18.1.
+
+## STATE
+- Tag v0.16.0.
+
+## OPEN
+
+## IDEAS
+- DNxHD / DNxHR names for MOV `AVdn` / `AVdh` in `names::codec_name` (a family-wide display change).
+- Duration / rate / size for Matroska, AVI and MXF headers.
+
+---
+## Previous wave
 Wave: w10-fragments-and-speed (v0.15.0, v0.15.1) — CLOSED 2026-11-19. Brief: glenc-rs session
 (~/claude-handoffs/glenc-rs_2026-11-19_speed-build-and-fragmented-mp4_brief.md). Machine: <host> (M5 Max).
 
